@@ -1,0 +1,123 @@
+import * as zones from "@distilled.cloud/cloudflare/zones";
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Alchemy from "alchemy";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+// The Cloudflare account to manage. Pinned in code because the credentials in
+// use can reach other accounts.
+const ACCOUNT_ID = "cf583c9be8982922212ed2e432115f57";
+
+// Dedicated state store, so this stack never shares (or upgrades) the
+// account's default `alchemy-state-store`.
+const STATE_WORKER_NAME = "edge-security-state";
+
+// Every active zone in the account gets the rules, except these.
+const EXCLUDE_ZONES: string[] = [];
+
+// ---------------------------------------------------------------------------
+// Rules — the same for every zone. Each deploy replaces the zone's whole
+// custom-rules list with these.
+// ---------------------------------------------------------------------------
+
+// Requests matching any entry are blocked. Keep the generated expression under
+// Cloudflare's 4096-character limit.
+const scanners = {
+  extensions: [
+    "php", "env", "yml", "yaml", "sql", "bak", "old", "orig", "swp", "tfstate", "tfvars",
+    "pem", "key", "log", "ini", "toml", "zip", "tar", "rar", "7z", "db", "sqlite",
+    "sqlite3", "properties", "dist", "py",
+  ],
+  pathEquals: [
+    "/env", "/env.txt", "/phpinfo", "/credentials", "/debug/vars", "/web.config",
+    "/composer.json", "/composer.lock", "/sa.json", "/key.json", "/keyfile.json", "/keys.json",
+    "/aws-exports.js", "/amplifyconfiguration.json", "/client_secrets.json",
+    "/client_secret.json", "/google-services.json", "/firebase.json",
+    "/next.config.js", "/next.config.mjs", "/app/etc/local.xml", "/xmlrpc.php",
+  ],
+  pathContains: [
+    ".php", "/wp-", "/wp/", "/wordpress", ".env", "/@fs/", "/var/run/secrets", "/proc/self",
+    "/etc/passwd", "credentials.json", "secrets.json", "service-account", "service_account",
+    "serviceAccount", "serviceaccount", "firebase-adminsdk", "appsettings", "docker-compose",
+    "Dockerfile", "Jenkinsfile", "phpinfo", "/_profiler", "/telescope", "/actuator",
+    "/server-status", "/server-info", "/storage/logs", "/vendor/phpunit", "/vendor/composer",
+    "terraform.", "/cgi-bin/", "/nacos/", "/debug/pprof", "/gcp-", "/___proxy_subdomain",
+    "/v2/_catalog", "/_environment", "/backpack/", "/userfiles", "/media/system/js/",
+    ".action", "/auth.json",
+  ],
+  // Any dotfile or dot-directory ("/.") is blocked, except these.
+  dotPathAllow: ["/.well-known/"],
+  userAgentStartsWith: ["TLM-Audit-Scanner"],
+  userAgentContains: ["l9scan"],
+  userAgentEquals: ["wp2shell"],
+};
+
+const PATH = "http.request.uri.path";
+const UA = "http.user_agent";
+const str = (s: string) => JSON.stringify(s);
+const set = (xs: string[]) => `{${xs.map(str).join(" ")}}`;
+
+const rules: Cloudflare.Ruleset.Rule[] = [
+  {
+    ref: "baseline-block-spoofed-referer",
+    description: "Block spoofed aocr.org referer",
+    action: "block",
+    expression: "(lower(http.referer) eq \"aocr.org\" or starts_with(lower(http.referer), \"aocr.org/\") or lower(http.referer) contains \"://aocr.org\" or lower(http.referer) contains \".aocr.org\")",
+  },
+  {
+    ref: "baseline-block-scanners",
+    description: "Block scanner probes: PHP/WordPress, dotfiles, secrets & config files, backups, scanner UAs",
+    action: "block",
+    expression: [
+      `${PATH}.extension in ${set(scanners.extensions)}`,
+      `${PATH} in ${set(scanners.pathEquals)}`,
+      ...scanners.pathContains.map((x) => `${PATH} contains ${str(x)}`),
+      `(${PATH} contains "/." and ${scanners.dotPathAllow.map((x) => `not ${PATH} contains ${str(x)}`).join(" and ")})`,
+      ...scanners.userAgentStartsWith.map((x) => `starts_with(${UA}, ${str(x)})`),
+      ...scanners.userAgentContains.map((x) => `${UA} contains ${str(x)}`),
+      `${UA} in ${set(scanners.userAgentEquals)}`,
+    ].join(" or "),
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Stack
+// ---------------------------------------------------------------------------
+
+const listZones = zones.listZones
+  .pages({ account: { id: ACCOUNT_ID }, status: "active", perPage: 50 })
+  .pipe(
+    Stream.runCollect,
+    Effect.map((pages) =>
+      Array.from(pages)
+        .flatMap((page) => page.result ?? [])
+        .filter((zone) => !EXCLUDE_ZONES.includes(zone.name))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    ),
+  );
+
+export default Alchemy.Stack(
+  "edge-security",
+  {
+    providers: Cloudflare.providers(),
+    state: Cloudflare.state({ accountId: ACCOUNT_ID, workerName: STATE_WORKER_NAME }),
+  },
+  Effect.gen(function* () {
+    // Fail loudly if zones can't be listed, rather than planning zero rulesets.
+    for (const zone of yield* Effect.orDie(listZones)) {
+      // Stable id per zone: `forwardcents.app` -> `waf-forwardcents-app`.
+      yield* Cloudflare.Ruleset.Ruleset(`waf-${zone.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`, {
+        zone: Cloudflare.Zone.Zone.lookup({ zoneId: zone.id }),
+        phase: "http_request_firewall_custom",
+        rules,
+        // No `name`: Cloudflare keeps an entrypoint's existing name, so setting
+        // one shows a phantom update on every plan.
+        description: "Managed by edge-security (Alchemy)",
+      });
+    }
+  }),
+);

@@ -1,0 +1,49 @@
+# edge-security
+
+One file, `alchemy.run.ts`, that applies the same Cloudflare WAF rules to
+**every active zone** in an account, using [Alchemy v2](https://alchemy.run).
+Zones added later get the rules on the next deploy.
+
+> [!WARNING]
+> Deploy **replaces** each zone's whole custom-rules list
+> (`http_request_firewall_custom`). Copy any dashboard rules you want to keep
+> into `alchemy.run.ts` before the first deploy.
+
+## Quickstart
+
+```sh
+npm install
+# Edit alchemy.run.ts: ACCOUNT_ID, EXCLUDE_ZONES, and the rule lists.
+npx alchemy profile edit --add Cloudflare   # or set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID
+npm run plan
+npm run deploy
+```
+
+## What the rules block
+
+1. **Spoofed `aocr.org` referers** — referer spam; delete it if you don't see it.
+2. **Scanner probes** — all `.php` and `.py`, WordPress paths, dotfiles (except
+   `/.well-known/`), secret/config/backup files (`.env`, `.yml`, `.sql`, `.zip`,
+   `.log`, `auth.json`, `credentials.json`, ...) and known scanner user agents.
+
+The scanner rule is built from the plain lists in `scanners`. To change what's
+blocked, edit a list. Keep the generated expression under 4,096 characters.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run plan` | Show what would change |
+| `npm run deploy` | Apply to every zone |
+| `npm run drift` | Fail if rules were changed in the dashboard (runs daily in `.github/workflows/drift.yml`) |
+| `npm run typecheck` | `tsc --noEmit` |
+
+CI needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (Zone WAF Edit +
+Zone Read on all zones).
+
+## Notes
+
+- Alchemy v2 is beta (`2.0.0-beta.87`); versions are pinned.
+- The npm scripts pin `--stage prod`. Don't deploy another stage: two stages
+  would overwrite each other's rules.
+- Zones are only looked up, never created or deleted.

@@ -22,9 +22,11 @@ npm run deploy
 ## What the rules block
 
 1. **Spoofed `aocr.org` referers** — referer spam; delete it if you don't see it.
-2. **Scanner probes** — all `.php` and `.py`, WordPress paths, dotfiles (except
-   `/.well-known/`), secret/config/backup files (`.env`, `.yml`, `.sql`, `.zip`,
-   `.log`, `auth.json`, `credentials.json`, ...) and known scanner user agents.
+2. **Scanner probes** — all `.php`, `.py`, `.sh` and `.action` files, WordPress
+   paths, dotfiles (except `/.well-known/`), secret/config/backup files (`.env`,
+   `.yml`, `.sql`, `.zip`, `.log`, `.pem`, `.ppk`, `.plist`, `auth.json`,
+   `credentials.json`, ...) and known scanner user agents. If your site really
+   serves one of these (say, an `install.sh`), remove it from the lists.
 
 The scanner rule is built from the plain lists in `scanners`. To change what's
 blocked, edit a list. Keep the generated expression under 4,096 characters.
@@ -38,8 +40,15 @@ blocked, edit a list. Keep the generated expression under 4,096 characters.
 | `npm run drift` | Fail if rules were changed in the dashboard (runs daily in `.github/workflows/drift.yml`) |
 | `npm run typecheck` | `tsc --noEmit` |
 
-CI needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (Zone WAF Edit +
-Zone Read on all zones).
+CI needs the repo secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
+Create the token as a custom token with:
+
+| Scope | Permission | Why |
+| --- | --- | --- |
+| Account | Workers Scripts: Edit | Reach (and, after an Alchemy upgrade, update) the state-store Worker |
+| Account | Secrets Store: Edit | Read the state store's auth token |
+| Zone (all zones in the account) | Zone: Read | Find the zones |
+| Zone (all zones in the account) | Zone WAF: Edit | Read and write the custom rules |
 
 ## Notes
 

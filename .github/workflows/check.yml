@@ -1,0 +1,30 @@
+name: check
+
+# Weekly: fail if a rule was edited in the dashboard (drift) or a zone doesn't
+# have the rules yet, e.g. a newly added zone (plan). Fix with `npm run deploy`.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Dashboard edits
+        run: npm run drift
+      - name: Zones without the rules
+        shell: bash
+        run: |
+          npm run plan -- --no-input | tee plan.log
+          grep -q "Plan: no changes" plan.log

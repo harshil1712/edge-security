@@ -37,8 +37,13 @@ blocked, edit a list. Keep the generated expression under 4,096 characters.
 | --- | --- |
 | `npm run plan` | Show what would change |
 | `npm run deploy` | Apply to every zone |
-| `npm run drift` | Fail if rules were changed in the dashboard (runs daily in `.github/workflows/drift.yml`) |
+| `npm run drift` | Fail if rules were changed in the dashboard (doesn't notice new zones; `plan` does) |
 | `npm run typecheck` | `tsc --noEmit` |
+
+`.github/workflows/check.yml` runs every Monday and fails if a rule was edited
+in the dashboard (`drift`) or a zone doesn't have the rules yet, such as a newly
+added zone (`plan`). Fix it with `npm run deploy`. GitHub pauses scheduled workflows in a
+public repo after 60 days without commits; re-enable it from the Actions tab.
 
 CI needs the repo secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
 Create the token as a custom token with:

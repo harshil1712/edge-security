@@ -30,7 +30,7 @@ const scanners = {
   extensions: [
     "php", "env", "yml", "yaml", "sql", "bak", "old", "orig", "swp", "tfstate", "tfvars",
     "pem", "key", "log", "ini", "toml", "zip", "tar", "rar", "7z", "db", "sqlite",
-    "sqlite3", "properties", "dist", "py",
+    "sqlite3", "properties", "dist", "py", "php7", "phtml", "sh", "ppk", "plist", "action",
   ],
   pathEquals: [
     "/env", "/env.txt", "/phpinfo", "/credentials", "/debug/vars", "/web.config",
@@ -42,12 +42,12 @@ const scanners = {
   pathContains: [
     ".php", "/wp-", "/wp/", "/wordpress", ".env", "/@fs/", "/var/run/secrets", "/proc/self",
     "/etc/passwd", "credentials.json", "secrets.json", "service-account", "service_account",
-    "serviceAccount", "serviceaccount", "firebase-adminsdk", "appsettings", "docker-compose",
+    "serviceAccount", "serviceaccount", "firebase-adminsdk", "appsettings",
     "Dockerfile", "Jenkinsfile", "phpinfo", "/_profiler", "/telescope", "/actuator",
     "/server-status", "/server-info", "/storage/logs", "/vendor/phpunit", "/vendor/composer",
     "terraform.", "/cgi-bin/", "/nacos/", "/debug/pprof", "/gcp-", "/___proxy_subdomain",
     "/v2/_catalog", "/_environment", "/backpack/", "/userfiles", "/media/system/js/",
-    ".action", "/auth.json",
+    "/auth.json",
   ],
   // Any dotfile or dot-directory ("/.") is blocked, except these.
   dotPathAllow: ["/.well-known/"],

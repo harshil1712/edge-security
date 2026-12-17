@@ -23,13 +23,16 @@ npm run deploy
 
 1. **Spoofed `aocr.org` referers** — referer spam; delete it if you don't see it.
 2. **Scanner probes** — all `.php`, `.py`, `.sh` and `.action` files, WordPress
-   paths, dotfiles (except `/.well-known/`), secret/config/backup files (`.env`,
-   `.yml`, `.sql`, `.zip`, `.log`, `.pem`, `.ppk`, `.plist`, `auth.json`,
-   `credentials.json`, ...) and known scanner user agents. If your site really
+   paths, dotfiles (except `/.well-known/`), and secret/config/backup files
+   (`.env`, `.yml`, `.sql`, `.zip`, `.log`, `.pem`, `.ppk`, `.plist`,
+   `auth.json`, `credentials.json`, `/config.json`, ...). If your site really
    serves one of these (say, an `install.sh`), remove it from the lists.
+3. **Scanner user agents** — known scanner UAs (`TLM-Audit-Scanner`, `l9scan`,
+   `wp2shell`, ...).
 
-The scanner rule is built from the plain lists in `scanners`. To change what's
-blocked, edit a list. Keep the generated expression under 4,096 characters.
+The scanner rules are built from the plain lists in `scanners` and
+`scannerUserAgents`. To change what's blocked, edit a list. Keep each
+generated expression under 4,096 characters.
 
 ## Commands
 

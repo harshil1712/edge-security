@@ -31,18 +31,20 @@ const scanners = {
     "php", "env", "yml", "yaml", "sql", "bak", "old", "orig", "swp", "tfstate", "tfvars",
     "pem", "key", "log", "ini", "toml", "zip", "tar", "rar", "7z", "db", "sqlite",
     "sqlite3", "properties", "dist", "py", "php7", "phtml", "sh", "ppk", "plist", "action",
-    "gz", "tgz", "bz2", "inc", "rb", "axd", "backup",
+    "gz", "tgz", "bz2", "inc", "rb", "axd", "backup", "rdb", "save",
   ],
   pathEquals: [
     "/env", "/env.txt", "/phpinfo", "/credentials", "/web.config",
     "/composer.json", "/composer.lock", "/sa.json", "/key.json", "/keyfile.json", "/keys.json",
     "/amplifyconfiguration.json", "/client_secrets.json", "/client_secret.json",
     "/google-services.json", "/firebase.json", "/next.config.js", "/next.config.mjs",
-    "/app/etc/local.xml", "/xmlrpc.php", "/config.json", "/config.js", "/app-config.json",
+    "/app/etc/local.xml", "/config.js", "/app-config.json",
     "/settings.json", "/_netrc", "/fake-env-backup.txt", "/env.development.js",
     "/ftpsync.settings", "/magento_version", "/v1/agent/self", "/two-factor-challenge",
     "/ecosystem.config.js", "/database-config.json", "/firebase-config.json",
-    "/claude_desktop_config.json",
+    "/claude_desktop_config.json", "/ssh-config.json", "/sftp-config.json",
+    "/secret.json", "/cpanel.config", "/Procfile", "/Dockerrun.aws.json",
+    "/pip.conf", "/authorized_keys", "/settings.xml",
   ],
   pathContains: [
     ".php", "/wp-", "/wp/", "/wordpress", ".env", "/@fs/", "/var/run/secrets", "/proc/self",
@@ -55,12 +57,19 @@ const scanners = {
     "/v2/_catalog", "/_environment", "/backpack/", "/userfiles", "/media/system/js/",
     "/auth.json", "/livewire/", "/_ignition/", "/agents/config/", "aws-config", "aws.config",
     "aws-credentials", "aws-exports.js", "id_rsa", "id_ed25519", "/WEB-INF/", "%252e",
+    "/config.json", "aws_credentials", "mcp_settings.json", "/env.js", "/_darcs/", "/CVS/",
   ],
   // Any dotfile or dot-directory ("/.") is blocked, except these.
   dotPathAllow: ["/.well-known/"],
-  userAgentStartsWith: ["TLM-Audit-Scanner"],
-  userAgentContains: ["l9scan"],
-  userAgentEquals: ["wp2shell"],
+};
+
+const scannerUserAgents = {
+  startsWith: ["TLM-Audit-Scanner"],
+  contains: ["l9scan"],
+  equals: [
+    "wp2shell",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+  ],
 };
 
 const PATH = "http.request.uri.path";
@@ -77,16 +86,23 @@ const rules: Cloudflare.Ruleset.Rule[] = [
   },
   {
     ref: "baseline-block-scanners",
-    description: "Block scanner probes: PHP/WordPress, dotfiles, secrets & config files, backups, scanner UAs",
+    description: "Block scanner probes: PHP/WordPress, dotfiles, secrets & config files, backups",
     action: "block",
     expression: [
       `${PATH}.extension in ${set(scanners.extensions)}`,
-      `${PATH} in ${set(scanners.pathEquals)}`,
+      `trim_end(${PATH}, "/") in ${set(scanners.pathEquals)}`,
       ...scanners.pathContains.map((x) => `${PATH} contains ${str(x)}`),
       `(${PATH} contains "/." and ${scanners.dotPathAllow.map((x) => `not ${PATH} contains ${str(x)}`).join(" and ")})`,
-      ...scanners.userAgentStartsWith.map((x) => `starts_with(${UA}, ${str(x)})`),
-      ...scanners.userAgentContains.map((x) => `${UA} contains ${str(x)}`),
-      `${UA} in ${set(scanners.userAgentEquals)}`,
+    ].join(" or "),
+  },
+  {
+    ref: "baseline-block-scanner-uas",
+    description: "Block known scanner user agents",
+    action: "block",
+    expression: [
+      ...scannerUserAgents.startsWith.map((x) => `starts_with(${UA}, ${str(x)})`),
+      ...scannerUserAgents.contains.map((x) => `${UA} contains ${str(x)}`),
+      `${UA} in ${set(scannerUserAgents.equals)}`,
     ].join(" or "),
   },
 ];

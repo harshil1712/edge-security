@@ -17,7 +17,7 @@ const ACCOUNT_ID = "cf583c9be8982922212ed2e432115f57";
 const STATE_WORKER_NAME = "edge-security-state";
 
 // Every active zone in the account gets the rules, except these.
-const EXCLUDE_ZONES: string[] = [];
+const EXCLUDE_ZONES: string[] = ["ai-slide.app", "taptaptap.games"];
 
 // ---------------------------------------------------------------------------
 // Rules — the same for every zone. Each deploy replaces the zone's whole
@@ -134,7 +134,7 @@ export default Alchemy.Stack(
     for (const zone of yield* Effect.orDie(listZones)) {
       // Stable id per zone: `forwardcents.app` -> `waf-forwardcents-app`.
       yield* Cloudflare.Ruleset.Ruleset(`waf-${zone.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`, {
-        zone: Cloudflare.Zone.Zone.lookup({ zoneId: zone.id }),
+        zone: { zoneId: zone.id } as unknown as Cloudflare.Zone.Zone,
         phase: "http_request_firewall_custom",
         rules,
         // No `name`: Cloudflare keeps an entrypoint's existing name, so setting

@@ -11,7 +11,9 @@ Every zone gets the same rules — there are no per-zone rules.
 2. **The stack owns each zone's whole `http_request_firewall_custom` phase.**
    Dashboard edits get overwritten on the next deploy; edit `alchemy.run.ts`.
 3. **One stage: `prod`.** Use the npm scripts; never bare `alchemy deploy`.
-4. **Don't set `name` on the Ruleset** (phantom update on every plan).
+4. **Don't set `name` on the Ruleset** (phantom update on every plan), and pass
+   `zone` as only `{ zoneId }`: `Zone.lookup` also tracks `modifiedOn`, so any
+   zone edit shows a phantom update.
 5. **Changing `scanners`.** Before deploying, check recent traffic (GraphQL
    `httpRequestsAdaptiveGroups`, last 30 days) for 2xx responses the new
    expression would block. Keep the expression under 4096 characters.
